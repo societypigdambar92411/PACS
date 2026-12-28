@@ -41,7 +41,7 @@
     t.rows.forEach(c => add(c, 0));
     if (t.total) add(t.total, 3);
     const last = col(t.head.length - 1);
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${hr}" topLeftCell="A${hr + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${t.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(11, w * 1.5)}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${t.rows.length ? `<autoFilter ref="A${hr}:${last}${hr + t.rows.length}"/>` : ''}<pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${hr}" topLeftCell="A${hr + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${t.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(11, w * 1.5)}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${t.rows.length ? `<autoFilter ref="A${hr}:${last}${hr + t.rows.length}"/>` : ''}<pageSetup paperSize="9" orientation="landscape"/></worksheet>`;
   }
   function xlsx(rep) {
     const n = rep.tables.length, names = rep.tables.map(t => t.name.replace(/[\\/?*[\]:]/g, '-').slice(0, 31));
@@ -57,7 +57,7 @@
     ]);
   }
   /* ---------- PDF: हिंदी के अक्षर सही जुड़ें, इसलिए पेज canvas पर बनते हैं ---------- */
-  const W = 1754, Hh = 1240, PAD = 60;
+  const W = 1240, Hh = 1754, PAD = 44; // A4 खड़ा पेज, 150 DPI
   async function pdf(rep) {
     await Promise.all(['400', '600', '700'].map(w => document.fonts.load(`${w} 20px Mukta`, 'खाद A1')));
     const pages = []; let cv, c, y;
@@ -91,7 +91,8 @@
     if (rep.org) { font(24, 600); c.fillStyle = '#33443a'; c.fillText(rep.org, PAD, y + 12); y += 40; }
     font(36, 700); c.fillStyle = '#0b5d34'; c.fillText(rep.title, PAD, y + 18); y += 48;
     font(21); c.fillStyle = '#33443a'; c.fillText(rep.sub, PAD, y + 12); y += 44;
-    for (const t of rep.tables) {
+    for (const full of rep.tables) {
+      const t = { ...full, ...full.pdf }; // खड़े पेज के लिए कम कॉलम
       const tw = t.widths.reduce((a, b) => a + b, 0), ws = t.widths.map(w => w / tw * (W - 2 * PAD));
       const row = async (cells, kind, head) => {
         font(19, kind ? 600 : 400);
@@ -125,8 +126,8 @@
     obj(1, '<</Type/Catalog/Pages 2 0 R>>');
     obj(2, `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => 3 + i * 3 + ' 0 R').join(' ')}]>>`);
     pages.forEach((j, i) => {
-      const n = 3 + i * 3, s = 'q 841.89 0 0 595.28 0 0 cm /I Do Q';
-      obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 841.89 595.28]/Contents ${n + 1} 0 R/Resources<</XObject<</I ${n + 2} 0 R>>>>>>`);
+      const n = 3 + i * 3, s = 'q 595.28 0 0 841.89 0 0 cm /I Do Q';
+      obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Contents ${n + 1} 0 R/Resources<</XObject<</I ${n + 2} 0 R>>>>>>`);
       obj(n + 1, `<</Length ${s.length}>>stream\n${s}\nendstream`);
       obj(n + 2, `<</Type/XObject/Subtype/Image/Width ${W}/Height ${Hh}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>stream\n`, j, '\nendstream');
     });

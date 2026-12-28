@@ -301,20 +301,26 @@
   function sumTable(ps, from, to, name, es = D.entries) {
     const rs = ps.map(p => Calc.stock(p, es, from, to)), s = k => rs.reduce((a, r) => a + r[k], 0);
     const head = [...stockHead]; if (from) head[3] = 'पिछला शेष KG';
-    return { name, head, num: [2, 3, 4, 5, 6, 7, 8, 9], widths: [17, 11, 8, 11, 11, 11, 11, 10, 9, 8],
-      rows: rs.map(r => [r.p.name, r.p.company, r.p.bagKg, r.open / 1000, r.in / 1000, r.out / 1000, r.bal / 1000, r.bal / 1e6, r.bags, r.loose]),
-      total: ['कुल', '', '', s('open') / 1000, s('in') / 1000, s('out') / 1000, s('bal') / 1000, s('bal') / 1e6, s('bags'), Math.round(s('loose') * 1000) / 1000] };
+    const rows = rs.map(r => [r.p.name, r.p.company, r.p.bagKg, r.open / 1000, r.in / 1000, r.out / 1000, r.bal / 1000, r.bal / 1e6, r.bags, r.loose]);
+    const tot = ['कुल', '', '', s('open') / 1000, s('in') / 1000, s('out') / 1000, s('bal') / 1000, s('bal') / 1e6, s('bags'), Math.round(s('loose') * 1000) / 1000];
+    const join = r => [r[1] ? `${r[0]} (${r[1]})` : r[0], ...r.slice(2)];
+    return { name, head, num: [2, 3, 4, 5, 6, 7, 8, 9], widths: [17, 11, 8, 11, 11, 11, 11, 10, 9, 8], rows, total: tot,
+      pdf: { head: ['खाद (कंपनी)', ...head.slice(2)], num: [1, 2, 3, 4, 5, 6, 7, 8], widths: [19, 8, 11, 11, 11, 11, 9, 9, 8], rows: rows.map(join), total: join(tot) } };
   }
   const base = (title, sub, tables) => ({ title, sub, tables, org, stamp: Sync.stampOf(Date.now()) });
   const stockReport = () => base('खाद स्टॉक रिपोर्ट', dmy(today()) + ' की स्थिति', [sumTable(P(), '', '', 'स्टॉक')]);
   function entryTable(es, run) {
     let bal = run;
     const t = k => es.filter(e => e.type === k).reduce((a, e) => a + Calc.entryG(e), 0);
-    return { name: 'एंट्री', head: ['तारीख', 'प्रकार', 'खाद का नाम', 'कंपनी', 'बोरी', 'प्रति बोरी KG', 'खुला KG', 'आवक KG', 'बिक्री KG', 'कुल MT', ...(run != null ? ['चालू शेष KG'] : []), 'विवरण'],
+    const r = { name: 'एंट्री', head: ['तारीख', 'प्रकार', 'खाद का नाम', 'कंपनी', 'बोरी', 'प्रति बोरी KG', 'खुला KG', 'आवक KG', 'बिक्री KG', 'कुल MT', ...(run != null ? ['चालू शेष KG'] : []), 'विवरण'],
       num: [4, 5, 6, 7, 8, 9, ...(run != null ? [10] : [])], widths: [10, 7, 15, 10, 6, 8, 7, 10, 10, 9, ...(run != null ? [11] : []), 20],
       rows: es.map(e => { const g = Calc.entryG(e), p = prod(e.productId), i = e.type === 'in'; if (run != null) bal += i ? g : -g;
         return [dmy(e.date), T[e.type], p.name, p.company, e.bags, e.bagKg, e.looseKg, i ? g / 1000 : '', i ? '' : g / 1000, g / 1e6, ...(run != null ? [bal / 1000] : []), (i ? [e.ref] : [e.farmer, e.mobile, e.receipt && 'रसीद ' + e.receipt]).filter(Boolean).join(', ')]; }),
       total: es.length ? ['कुल', '', '', '', '', '', '', t('in') / 1000, t('out') / 1000, '', ...(run != null ? [bal / 1000] : []), ''] : null };
+    const L = run != null, H = r.head, bags = v => [v[4] ? `${nf(v[4])} बोरी × ${nf(v[5])}` : '', v[6] ? `${nf(v[6])} KG` : ''].filter(Boolean).join(' + ');
+    const slim = v => [v[0], v[1], v[3] ? `${v[2]} (${v[3]})` : v[2], v[4] === '' ? '' : bags(v), ...v.slice(7)];
+    r.pdf = { head: [H[0], H[1], 'खाद (कंपनी)', 'बोरी और खुला', ...H.slice(7)], num: L ? [4, 5, 6, 7] : [4, 5, 6], widths: [12, 8, 17, 16, 11, 11, 9, ...(L ? [12] : []), 18], rows: r.rows.map(slim), total: r.total && slim(r.total) };
+    return r;
   }
   const lastDay = m => iso(new Date(+m.slice(0, 4), +m.slice(5), 0));
   const search = () => {
