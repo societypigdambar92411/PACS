@@ -188,7 +188,7 @@
   /* ---------- स्क्रीन ---------- */
   const pages = {
     dash: ['PACS खाद स्टॉक', () => {
-      const ps = P(); if (!ps.length) return noProduct() + sheetNudge();
+      const ps = P(); if (!ps.length) return noProduct() + `<div id="nudge" class="nudge">${sheetNudge()}</div>`;
       const rs = ps.map(p => Calc.stock(p, D.entries)), sum = k => rs.reduce((a, r) => a + r[k], 0);
       const t = E().filter(e => e.type === 'out' && e.date === today()), tg = t.reduce((a, e) => a + Calc.entryG(e), 0);
       const low = rs.filter(r => r.low);
@@ -199,7 +199,7 @@
         <div class="two"><div class="card stat"><span>आज की बिक्री</span><b>${kg(tg)}</b><span>${mt(tg)}, ${t.length} एंट्री</span></div>
         <button class="card stat" style="text-align:left" data-go="master"><span>कुल खाद के प्रकार</span><b>${ps.length}</b><span class="ok">खाद मास्टर देखें</span></button></div>
         ${low.length ? `<section class="card low"><h2>कम स्टॉक की चेतावनी</h2><ul>${low.map(r => `<li><span>${esc(r.p.name)}, ${esc(r.p.company)}</span><b>${r.bal > 0 ? bagText(r.bags, r.loose) : 'स्टॉक खत्म'}</b></li>`).join('')}</ul></section>` : '<p class="card ok">सभी खाद का स्टॉक तय सीमा से ऊपर है।</p>'}
-        ${sheetNudge()}<h2 class="sec">हाल की एंट्री</h2><div class="list">${last.length ? last.map(entCard).join('') : '<p class="hint">आवक या बिक्री सेव करते ही यहाँ दिखेगी।</p>'}</div>`;
+        <div id="nudge" class="nudge">${sheetNudge()}</div><h2 class="sec">हाल की एंट्री</h2><div class="list">${last.length ? last.map(entCard).join('') : '<p class="hint">आवक या बिक्री सेव करते ही यहाँ दिखेगी।</p>'}</div>`;
     }],
     in: ['खाद आवक', () => P().length ? `<section class="card">${entryForm('in')}</section><h2 class="sec">पिछली आवक</h2><div class="list" id="recent">${recent('in')}</div>` : noProduct(), () => bindMain('in')],
     sale: ['खाद बिक्री', () => P().length ? `<section class="card">${entryForm('out')}</section><h2 class="sec">पिछली बिक्री</h2><div class="list" id="recent">${recent('out')}</div>` : noProduct(), () => bindMain('out')],
@@ -240,7 +240,8 @@
       scrollTo(0, 0);
     });
   }
-  const sheetNudge = () => Sync.cfg ? '' : `<button class="card" style="text-align:left" data-go="settings"><b>Google Sheet अभी जुड़ी नहीं है</b><p class="hint">डेटा इस फोन में सुरक्षित है। Google Drive में भी रखने के लिए यहाँ दबाकर शीट जोड़ें।</p></button>`;
+  const sheetNudge = () => !Sync.ready() ? '' : !Sync.cfg ? `<section class="card"><h2>Google Sheet में भी सेव करें</h2><p class="hint" style="margin-bottom:10px">एक बार Google से लॉगिन करें। शीट आपके Drive में अपने आप बन जाएगी।</p><button class="btn ghost" data-act="login">Google से लॉगिन करें</button></section>`
+    : Sync.needLogin && Sync.pending ? `<section class="card warn"><h2>${Sync.pending} बदलाव शीट में भेजने बाकी हैं</h2><p class="hint" style="margin-bottom:10px">एंट्री फोन में सुरक्षित हैं।</p><button class="btn" data-act="login">अभी शीट में भेजें</button></section>` : '';
 
   /* ---------- रिपोर्ट ---------- */
   const stockHead = ['खाद का नाम', 'कंपनी', 'प्रति बोरी KG', 'शुरुआती KG', 'कुल आवक KG', 'कुल बिक्री KG', 'बचा स्टॉक KG', 'बचा स्टॉक MT', 'पूरी बोरियाँ', 'खुला KG'];
@@ -337,32 +338,27 @@
   function settingsHtml() {
     const c = Sync.cfg;
     return `${installEvt ? '<button class="btn" data-act="install">ऐप को Home Screen पर इंस्टॉल करें</button>' : ''}
-    <section class="card"><h2>Google Sheet (Google Drive)</h2>${c ? `<div class="stack"><p class="ok">जुड़ी हुई है${c.title ? ': ' + esc(c.title) : ''}</p><p class="hint" id="ss"></p>
-      ${c.sheet ? `<a class="btn" target="_blank" rel="noopener" href="${esc(c.sheet)}">Google Sheet खोलें</a>` : ''}<button class="btn ghost" data-act="syncNow">अभी सिंक करें</button><button class="btn ghost sm" data-act="resend">पूरा डेटा दोबारा भेजें</button><button class="btn redg sm" data-act="unlink">शीट हटाएँ (डेटा रहेगा)</button>
-      <p class="hint">शीट में हाथ से बदलाव न करें। एंट्री ऐप में बदलें, शीट अपने आप बदलेगी।</p></div>`
-      : `<p class="hint" style="margin-bottom:10px">एक बार जोड़ने के बाद हर एंट्री आपके Google Drive की शीट में अपने आप जाएगी। इंटरनेट न हो तो एंट्री फोन में रहेगी और बाद में चली जाएगी। यह सेटअप कंप्यूटर पर आसान रहता है।</p>
-      <ol class="steps"><li><button class="btn sm" data-act="copyCode">1. कोड कॉपी करें</button></li><li><b>sheets.new</b> खोलकर नई शीट बनाएँ, नाम दें।</li><li>शीट में <b>Extensions → Apps Script</b> खोलें। पुराना कोड मिटाकर कॉपी किया कोड पेस्ट करें और सेव करें।</li><li><b>Deploy → New deployment → Web app</b> चुनें। <b>Execute as: Me</b> और <b>Who has access: Anyone</b> रखें, Deploy दबाकर अनुमति दें।</li><li>मिला हुआ <b>Web app URL</b> (/exec वाला) यहाँ पेस्ट करें:</li></ol>
-      <form id="cf">${field('Web app URL', '<input name="url" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec">')}<p class="msg" role="alert" hidden></p><button class="btn" type="submit">Google Sheet जोड़ें</button></form>`}</section>
+    <section class="card"><h2>Google Sheet (Google Drive)</h2>${c ? `<div class="stack"><p class="ok">${c.title ? esc(c.title) : 'शीट जुड़ी हुई है'}</p>${c.email ? `<p class="hint">खाता: ${esc(c.email)}</p>` : ''}<p class="hint" id="ss"></p>
+      <button class="btn" data-act="login" id="relog" hidden>Google से लॉगिन करके भेजें</button><button class="btn" data-act="newSheet" id="nosheet" hidden>नई शीट बनाएँ और पूरा डेटा भेजें</button>
+      ${c.sheet ? `<a class="btn" target="_blank" rel="noopener" href="${esc(c.sheet)}">Google Sheet खोलें</a>` : ''}<button class="btn ghost" data-act="syncNow">अभी सिंक करें</button><button class="btn ghost sm" data-act="resend">पूरा डेटा दोबारा भेजें</button><button class="btn redg sm" data-act="unlink">Google से लॉगआउट (डेटा रहेगा)</button>
+      <p class="hint">एंट्री ऐप में ही बदलें, शीट अपने आप बदलेगी। शीट में हाथ से किया बदलाव ऐप में नहीं आता।</p></div>`
+      : Sync.ready() ? `<div class="stack"><p class="hint">एक बार लॉगिन करें। ऐप आपके Google Drive में शीट खुद बनाएगा और हर एंट्री उसमें सेव करेगा। फोन बदलने पर इसी खाते से लॉगिन करते ही सारा डेटा वापस आ जाएगा।</p><p class="hint">ऐप केवल अपनी बनाई शीट देख सकता है, आपके Drive की दूसरी फाइलें नहीं।</p><p class="hint" id="ss"></p><button class="btn" data-act="login">Google से लॉगिन करें</button></div>`
+      : '<p class="hint">Google लॉगिन अभी चालू नहीं हुआ है। तब तक नीचे से बैकअप फाइल लेते रहें।</p>'}</section>
     <section class="card"><h2>बैकअप और Restore</h2><div class="stack"><p class="hint">${lastBackup ? 'पिछला बैकअप: ' + Sync.stampOf(lastBackup) : 'अभी तक कोई बैकअप फाइल नहीं बनी।'}</p><button class="btn" data-act="backup">बैकअप फाइल (JSON) डाउनलोड करें</button><button class="btn ghost" data-act="exportAll">पूरा डेटा Excel में निकालें</button>
       ${field('बैकअप फाइल से डेटा वापस लाएँ', '<input type="file" id="rfile" accept=".json,application/json">')}</div></section>
     <section class="card"><h2>संस्था का नाम</h2><form id="of">${field('रिपोर्ट के ऊपर यही नाम छपेगा', `<input name="org" maxlength="100" value="${esc(org)}" placeholder="प्राथमिक कृषि साख सहकारी संस्था, …">`)}<button class="btn sm" type="submit">नाम सेव करें</button></form></section>
-    <section class="card"><h2>रिकॉर्ड</h2><div class="stack"><button class="btn ghost" data-go="history">बदलाव का इतिहास (${D.audit.length})</button><button class="btn ghost" data-go="master">खाद मास्टर</button></div><p class="hint" id="sto" style="margin-top:12px"></p></section>`;
+    <section class="card"><h2>रिकॉर्ड</h2><div class="stack"><button class="btn ghost" data-go="history">बदलाव का इतिहास (${D.audit.length})</button><button class="btn ghost" data-go="master">खाद मास्टर</button></div><p class="hint" id="sto" style="margin-top:12px"></p><p class="hint"><a href="privacy.html">गोपनीयता नीति</a></p></section>`;
   }
   function syncLine() {
-    const s = $('#ss'), c = Sync.cfg; if (!s || !c) return;
-    s.className = Sync.error ? 'msg' : 'hint';
-    s.textContent = Sync.busy ? 'सिंक हो रहा है…' : Sync.error ? Sync.error : `पिछला सिंक: ${c.last ? Sync.stampOf(c.last) : '—'}. ${Sync.pending ? Sync.pending + ' बदलाव भेजने बाकी हैं।' : 'सब कुछ शीट में पहुँच चुका है।'}`;
+    const s = $('#ss'), c = Sync.cfg; if (!s) return;
+    s.className = Sync.error ? 'msg' : 'hint'; const rl = $('#relog'), ns = $('#nosheet'); if (rl) rl.hidden = !Sync.needLogin; if (ns) ns.hidden = !Sync.noSheet;
+    if (!c) { s.hidden = !Sync.busy && !Sync.error; s.textContent = Sync.busy ? 'शीट बन रही है…' : Sync.error; return; }
+    s.textContent = Sync.busy ? 'सिंक हो रहा है…' : Sync.error ? Sync.error : Sync.needLogin ? (Sync.pending ? `${Sync.pending} बदलाव भेजने बाकी हैं। भेजने के लिए लॉगिन करें।` : 'सब कुछ शीट में पहुँच चुका है।') : `पिछला सिंक: ${c.last ? Sync.stampOf(c.last) : '—'}. ${Sync.pending ? Sync.pending + ' बदलाव भेजने बाकी हैं।' : 'सब कुछ शीट में पहुँच चुका है।'}`;
   }
   function bindSettings() {
     syncLine();
     if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(v => { const s = $('#sto'); if (s) s.textContent = v ? 'फोन स्टोरेज: सुरक्षित। ब्राउज़र अपने आप यह डेटा नहीं मिटाएगा।' : 'ऐप को Home Screen पर इंस्टॉल करें, इससे डेटा ज़्यादा सुरक्षित रहता है। Chrome का “Site data” साफ न करें।'; });
     $('#of').onsubmit = async e => { e.preventDefault(); org = e.target.elements.org.value.trim(); await DB.setMeta('org', org); head(); toast('नाम सेव हुआ।'); };
-    const cf = $('#cf');
-    if (cf) cf.onsubmit = async e => {
-      e.preventDefault(); const b = $('button', cf), m = $('.msg', cf); m.hidden = true; b.disabled = true; b.textContent = 'जोड़ रहे हैं…';
-      try { const n = await Sync.connect(cf.elements.url.value); await load(); render(true); toast(n ? `शीट जुड़ गई। ${n} रिकॉर्ड शीट से आए।` : 'शीट जुड़ गई। डेटा भेज दिया गया।'); }
-      catch (x) { m.textContent = x.message; m.hidden = false; b.disabled = false; b.textContent = 'Google Sheet जोड़ें'; }
-    };
     $('#rfile').onchange = async e => {
       const file = e.target.files[0]; if (!file) return; e.target.value = '';
       let d; try { d = JSON.parse(await file.text()); if (d.app !== 'pacs-fertilizer' || !Array.isArray(d.products) || !Array.isArray(d.entries)) throw 0; } catch (x) { return toast('यह PACS Fertilizer की बैकअप फाइल नहीं है।'); }
@@ -394,14 +390,15 @@
     backup: async () => { await backup(); render(true); toast('बैकअप फाइल Downloads में सेव हुई।'); },
     exportAll: () => { const p = P(); Export.download(Export.xlsx(base('पूरा डेटा', 'शुरू से ' + dmy(today()) + ' तक', [sumTable(p, '', '', 'स्टॉक'), entryTable(E().sort(byOld))])), `PACS_poora_data_${today()}.xlsx`); toast('Excel फाइल Downloads में सेव हुई।'); },
     install: async () => { const e = installEvt; installEvt = null; await e.prompt(); render(true); },
-    syncNow: () => { if (!navigator.onLine) toast('इंटरनेट नहीं है। आते ही अपने आप सिंक होगा।'); Sync.run(true); },
-    resend: async () => { await DB.markAllDirty(); Sync.run(); },
-    unlink: async () => { if (await confirmBox('शीट हटाएँ?', 'फोन और Google Sheet दोनों का डेटा रहेगा। नई एंट्री शीट में जाना बंद हो जाएगी।', 'हाँ, हटाएँ', 1)) { await Sync.disconnect(); render(true); } },
-    copyCode: async () => {
-      const code = await Sync.code();
-      try { await navigator.clipboard.writeText(code); toast('कोड कॉपी हो गया। अब Apps Script में पेस्ट करें।'); }
-      catch (e) { dlg.innerHTML = `<h2>यह कोड कॉपी करें</h2><textarea readonly></textarea><button class="btn">बंद करें</button>`; $('textarea', dlg).value = code; $('button', dlg).onclick = () => dlg.close(); dlg.showModal(); $('textarea', dlg).select(); }
-    }
+    syncNow: () => { if (navigator.onLine && Sync.needLogin) return acts.login(); if (!navigator.onLine) toast('इंटरनेट नहीं है। आते ही अपने आप सिंक होगा।'); Sync.run(true); },
+    resend: async () => { await DB.markAllDirty(); if (Sync.needLogin) return acts.login(); Sync.run(); },
+    unlink: async () => { if (await confirmBox('लॉगआउट करें?', 'फोन और Google Sheet दोनों का डेटा रहेगा। नई एंट्री शीट में जाना बंद हो जाएगी।', 'हाँ, लॉगआउट करें', 1)) { await Sync.disconnect(); render(true); } },
+    login: () => {
+      if (navigator.onLine === false) return toast('लॉगिन के लिए इंटरनेट चाहिए। एंट्री फोन में सुरक्षित हैं।');
+      const f = $('form.ef', main); if (f && (f.elements.bags.value || f.elements.looseKg.value)) return toast('पहले यह एंट्री सेव करें, फिर भेजें।');
+      Sync.login();
+    },
+    newSheet: async () => { if (await confirmBox('नई शीट बनाएँ?', 'आपके Drive में नई शीट बनेगी और फोन का पूरा डेटा उसमें जाएगा।', 'हाँ, नई शीट बनाएँ')) { if (await Sync.connect(org, true)) toast('नई शीट बन गई।'); render(true); } }
   };
 
   /* ---------- ढाँचा ---------- */
@@ -415,8 +412,11 @@
   function chip() {
     const c = $('#sync'), off = navigator.onLine === false;
     c.hidden = !Sync.cfg && !off;
-    c.classList.toggle('bad', !!Sync.cfg && !!Sync.error);
-    c.textContent = !Sync.cfg ? 'ऑफलाइन' : Sync.busy ? 'सिंक…' : off ? (Sync.pending ? `ऑफलाइन, ${Sync.pending} बाकी` : 'ऑफलाइन') : Sync.error ? 'सिंक रुका है' : Sync.pending ? `${Sync.pending} बाकी` : 'शीट में सेव';
+    const wait = !!Sync.cfg && Sync.needLogin && Sync.pending > 0 && !off;
+    c.classList.toggle('bad', !!Sync.cfg && !!Sync.error || wait);
+    if (wait) { c.dataset.act = 'login'; delete c.dataset.go; } else { c.dataset.go = 'settings'; delete c.dataset.act; }
+    c.textContent = !Sync.cfg ? 'ऑफलाइन' : Sync.busy ? 'सिंक…' : off ? (Sync.pending ? `ऑफलाइन, ${Sync.pending} बाकी` : 'ऑफलाइन') : Sync.error ? 'सिंक रुका है' : wait ? `${Sync.pending} बाकी, भेजें` : Sync.pending ? `${Sync.pending} बाकी` : 'शीट में सेव';
+    const nd = $('#nudge'); if (nd) nd.innerHTML = sheetNudge();
     syncLine();
   }
   function render(keep) {
@@ -453,9 +453,18 @@
   } };
   (async () => {
     try {
+      const back = await Sync.takeReturn();
       await load(); org = await DB.getMeta('org') || ''; lastBackup = await DB.getMeta('lastBackup') || 0;
       Sync.onchange = chip; Sync.ondata = async () => { await load(); softRefresh(); };
-      render(); await Sync.init(); render(true); Sync.run(true);
+      render(); await Sync.init(); render(true);
+      let idle = true; addEventListener('pointerdown', () => { idle = false; }, { once: true });
+      if (back && back.ok) {
+        const first = !Sync.cfg; if (first && !back.silent) { location.hash = 'settings'; render(); }
+        Sync.connect(org).then(async ok => { await load(); if (!dlg.open && !$('form.ef', main)) render(true); if (!back.silent) toast(ok ? (first ? 'लॉगिन हो गया। डेटा अब Google Sheet में सेव होगा।' : 'सारा डेटा शीट में पहुँच गया।') : Sync.error || 'शीट में सेव नहीं हो पाया।'); });
+      } else {
+        if (back && !back.silent) toast(back.error);
+        await Sync.run(true); Sync.trySilent(() => idle && !dlg.open && route === 'dash');
+      }
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     } catch (e) { console.error(e); main.innerHTML = `<p class="msg">फोन का डेटाबेस नहीं खुला: ${esc(e && e.message)}. Chrome में Incognito बंद करके दोबारा खोलें।</p>`; }
   })();
