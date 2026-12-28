@@ -90,3 +90,4 @@ dialog::backdrop{background:#0a1f1399}dialog h2{font-size:20px;margin-bottom:12p
 #toast.on{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 @media (max-width:340px){.two{grid-template-columns:1fr}}
+.nudge:empty{display:none}.warn{background:var(--outbg);border-color:#ecc79c}.warn h2{color:var(--out)}a{color:var(--g)}a.btn{color:#fff}a.btn.ghost{color:var(--g)}
