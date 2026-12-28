@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PACS Fertilizer Stock Manager</title>
+<meta name="description" content="प्राथमिक कृषि साख सहकारी संस्था के लिए खाद स्टॉक का हिसाब">
+<meta name="theme-color" content="#0b5d34">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <button class="ib" id="back" aria-label="वापस" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="ttl"><h1 id="title">PACS खाद स्टॉक</h1><p id="org"></p></div>
+  <button id="sync" class="chip" data-go="settings"></button>
+  <button class="ib" id="gear" data-go="settings" aria-label="सेटिंग्स"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+</header>
+<main id="main"></main>
+<nav class="tabs" aria-label="मुख्य मेनू">
+  <a href="#dash"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>डैशबोर्ड</a>
+  <a href="#in"><svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 10l4.5 4.5L16.5 10M4 20h16"/></svg>आवक</a>
+  <a href="#sale"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 20h16"/></svg>बिक्री</a>
+  <a href="#stock"><svg viewBox="0 0 24 24"><path d="M7 4h10l-1.5 3C18 10 19 13 19 16c0 3-1.5 4-3 4H8c-1.5 0-3-1-3-4 0-3 1-6 3.5-9zM8.5 7h7"/></svg>स्टॉक</a>
+  <a href="#report"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3"/></svg>रिपोर्ट</a>
+</nav>
+<dialog id="dlg"></dialog>
+<dialog id="ask"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/calc.js"></script>
+<script src="js/db.js"></script>
+<script src="js/export.js"></script>
+<script src="js/gas-code.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
