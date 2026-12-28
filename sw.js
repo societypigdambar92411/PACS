@@ -1,5 +1,5 @@
 /* ऐप की फाइलें फोन में रखता है। कोई फाइल बदलें तो VERSION बढ़ाएँ, तभी फोन में नया वर्जन आएगा। */
-const VERSION = 'pacs-v3';
+const VERSION = 'pacs-v4';
 const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'css/style.css',
   'js/calc.js', 'js/db.js', 'js/export.js', 'js/config.js', 'js/sync.js', 'js/app.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
