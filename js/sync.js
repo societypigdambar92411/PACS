@@ -214,9 +214,11 @@
     S.busy = true; S.onchange();
     const cfg = S.cfg;
     try {
-      const ids = await ensureTabs(cfg);
-      const n = full ? await pull(cfg) : 0;
-      await push(cfg, ids);
+      // टैब की जाँच ऐप खुलने पर या "अभी सिंक करें" पर; हर एंट्री पर नहीं, ताकि सेव जल्दी हो
+      let n = 0;
+      const all = async () => { cfg.ids = await ensureTabs(cfg); n = await pull(cfg); await push(cfg, cfg.ids); };
+      if (full || !cfg.ids) await all();
+      else try { await push(cfg, cfg.ids); } catch (e) { if (e.code) throw e; cfg.ids = null; await all(); }
       cfg.last = Date.now(); S.error = ''; S.needLogin = S.noSheet = false;
       if (S.cfg === cfg) await DB.setMeta('sync', cfg);
       if (n) await S.ondata();

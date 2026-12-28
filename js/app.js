@@ -76,6 +76,7 @@
     </form>`;
   }
   function bindEntry(f, type, e, done) {
+    picks(f);
     const el = f.elements, msg = $('.msg', f);
     const others = () => D.entries.filter(x => !e || x.id !== e.id);
     const calc = () => {
@@ -140,28 +141,80 @@
     dlg.showModal();
   }
 
+  /* ---------- सिलेक्ट बॉक्स (पूरे ऐप में एक जैसा) ---------- */
+  // face: दबाने वाला बॉक्स, opts(): [[value, text]], cur(): चुना हुआ value, extra: नीचे का अलग बटन
+  function dropdown(face, id, opts, cur, onPick, extra) {
+    const box = document.createElement('div');
+    box.className = 'opts'; box.hidden = true; box.id = 'opts-' + id; box.setAttribute('role', 'listbox');
+    face.closest('label').after(box);
+    face.classList.add('sel');
+    face.setAttribute('role', 'combobox'); face.setAttribute('aria-haspopup', 'listbox'); face.setAttribute('aria-controls', box.id); face.setAttribute('aria-expanded', 'false');
+    const usable = () => face.tagName !== 'INPUT' || face.readOnly;
+    box.shut = () => { box.hidden = true; face.setAttribute('aria-expanded', 'false'); };
+    const open = () => {
+      $$('.opts').forEach(b => { if (b !== box && b.shut) b.shut(); });
+      box.innerHTML = opts().map(([v, t]) => `<button type="button" role="option" data-v="${esc(v)}" aria-selected="${v === cur()}">${esc(t)}</button>`).join('') + (extra ? `<button type="button" class="new">${extra}</button>` : '');
+      box.hidden = false; face.setAttribute('aria-expanded', 'true');
+      const c = $('[aria-selected=true]', box); if (c) box.scrollTop = c.offsetTop - box.offsetTop - 60;
+      const r = box.getBoundingClientRect(), lim = innerHeight - (dlg.open ? 20 : 84);
+      if (r.bottom > lim) (dlg.open ? dlg : window).scrollBy(0, r.bottom - lim);
+    };
+    face.onclick = e => { if (!usable()) return; e.preventDefault(); box.hidden ? open() : box.shut(); };
+    face.onkeydown = e => {
+      if (usable() && ['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); if (box.hidden) open(); ($('[aria-selected=true]', box) || $('button', box)).focus(); }
+    };
+    box.onkeydown = e => {
+      const b = $$('button', box), i = b.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (b[i + (e.key === 'ArrowDown' ? 1 : -1)] || b[i]).focus(); }
+      if (e.key === 'Escape') { e.preventDefault(); box.shut(); face.focus(); }
+    };
+    box.onclick = e => { const b = e.target.closest('button'); if (!b) return; box.shut(); face.focus({ preventScroll: true }); onPick(b.classList.contains('new') ? null : b.dataset.v); };
+  }
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.opts,.sel')) $$('.opts').forEach(b => b.shut && b.shut()); });
+  const fire = el => el.dispatchEvent(new Event('input', { bubbles: true }));
+  // लिस्ट से चुनें, या "दूसरा नाम लिखें" से अपना नाम लिखें
+  function combo(inp, ph, list) {
+    const opts = [...new Set(list.filter(Boolean))];
+    inp.readOnly = true; inp.placeholder = ph;
+    dropdown(inp, inp.name, () => opts.map(o => [o, o]), () => inp.value, v => {
+      if (v == null) { inp.readOnly = false; inp.classList.remove('sel'); if (opts.includes(inp.value)) inp.value = ''; inp.placeholder = 'यहाँ नाम लिखें'; inp.focus(); }
+      else inp.value = v;
+      fire(inp);
+    }, 'दूसरा नाम लिखें');
+    inp.onblur = () => { if (inp.readOnly) return; const v = inp.value.trim(); inp.value = v; if (v && !opts.includes(v)) opts.push(v); inp.readOnly = true; inp.classList.add('sel'); inp.placeholder = ph; };
+  }
+  // साधारण <select> को भी वही रूप दो; मान <select> में ही रहता है
+  function picks(root) {
+    $$('select', root).forEach(sel => {
+      const face = document.createElement('button'), name = sel.closest('label').querySelector('span').textContent;
+      face.type = 'button'; face.className = 'face';
+      const show = () => { const o = sel.options[sel.selectedIndex]; face.textContent = o ? o.text : ''; face.classList.toggle('none', !sel.value); face.setAttribute('aria-label', name + ': ' + face.textContent); };
+      sel.hidden = true; sel.after(face); show();
+      dropdown(face, sel.name || sel.dataset.u, () => [...sel.options].filter(o => o.value || sel.dataset.u).map(o => [o.value, o.text]), () => sel.value, v => { sel.value = v; show(); fire(sel); });
+    });
+  }
+
   /* ---------- खाद मास्टर ---------- */
   function editProduct(id) {
     const p = id && D.products.find(x => x.id === id);
-    const dl = (i, a) => `<datalist id="${i}">${[...new Set(a)].map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
     dlg.innerHTML = `<h2>${p ? 'खाद की जानकारी बदलें' : 'नई खाद जोड़ें'}</h2><form novalidate>
-      ${field('खाद का नाम', `<input name="name" list="dn" maxlength="60" autocomplete="off" value="${esc(p && p.name)}">`)}
-      ${field('कंपनी का नाम', `<input name="company" list="dc" maxlength="60" autocomplete="off" placeholder="IFFCO, KRIBHCO, IPL" value="${esc(p && p.company)}">`)}
-      ${field('खाद का प्रकार', `<input name="kind" list="dk" maxlength="40" autocomplete="off" value="${esc(p && p.kind)}">`)}
+      ${field('खाद का नाम', `<input name="name" maxlength="60" autocomplete="off" value="${esc(p && p.name)}">`)}
+      ${field('कंपनी का नाम', `<input name="company" maxlength="60" autocomplete="off" value="${esc(p && p.company)}">`)}
+      ${field('खाद का प्रकार', `<input name="kind" maxlength="40" autocomplete="off" value="${esc(p && p.kind)}">`)}
       ${field('एक बोरी का वजन (KG)', num('bagKg', p && p.bagKg, 'any', 'placeholder="45 या 50"'))}
       <div class="two">${field('शुरुआती बोरियाँ', num('openBags', p && p.openBags, '1', 'placeholder="0"'))}${field('शुरुआती खुला (KG)', num('openLooseKg', p && p.openLooseKg, 'any', 'placeholder="0"'))}</div>
       ${field('कम स्टॉक की चेतावनी कब दें (बोरी)', num('lowBags', p ? p.lowBags : 20, '1'))}
       <div class="tot"></div><p class="msg" role="alert" hidden></p>
       <button class="btn" type="submit">${p ? 'बदलाव सेव करें' : 'खाद सेव करें'}</button>
       ${p ? '<button class="btn redg" type="button" data-x="del">यह खाद हटाएँ</button>' : ''}<button class="btn ghost" type="button" data-x="close">बंद करें</button>
-      ${dl('dn', ['यूरिया', 'DAP', 'MOP (पोटाश)', 'SSP', 'NPK 12:32:16', 'NPK 10:26:26', 'NPS 20:20:0:13', 'अमोनियम सल्फेट', ...D.products.map(x => x.name)])}
-      ${dl('dc', ['IFFCO', 'KRIBHCO', 'IPL', 'NFL', 'CIL', 'HURL', 'RCF', ...D.products.map(x => x.company)])}
-      ${dl('dk', ['नाइट्रोजन (N)', 'फॉस्फेट (P)', 'पोटाश (K)', 'NPK मिश्रित', 'सूक्ष्म पोषक', 'जैविक', ...D.products.map(x => x.kind).filter(Boolean)])}
     </form>`;
     const f = $('form', dlg), el = f.elements, msg = $('.msg', f);
     const err = m => { $('#toast').classList.remove('on'); msg.textContent = m; msg.hidden = false; msg.scrollIntoView({ block: 'center' }); };
     const re = () => { msg.hidden = true; const g = read(el.openBags) * Calc.g(read(el.bagKg)) + Calc.g(read(el.openLooseKg)); $('.tot', f).innerHTML = `<p>शुरुआती स्टॉक</p><b>${isFinite(g) ? `${kg(g)} = ${mt(g)}` : 'संख्या सही लिखें'}</b>`; };
     f.oninput = re; re();
+    combo(el.name, 'खाद चुनें', ['यूरिया', 'DAP', 'MOP (पोटाश)', 'SSP', 'NPK 12:32:16', 'NPK 10:26:26', 'NPS 20:20:0:13', 'अमोनियम सल्फेट', ...D.products.map(x => x.name)]);
+    combo(el.company, 'कंपनी चुनें', ['IFFCO', 'KRIBHCO', 'IPL', 'NFL', 'CIL', 'HURL', 'RCF', ...D.products.map(x => x.company)]);
+    combo(el.kind, 'प्रकार चुनें', ['नाइट्रोजन (N)', 'फॉस्फेट (P)', 'पोटाश (K)', 'NPK मिश्रित', 'सूक्ष्म पोषक', 'जैविक', ...D.products.map(x => x.kind)]);
     $('[data-x=close]', f).onclick = () => dlg.close();
     if (p) $('[data-x=del]', f).onclick = async () => {
       if (!await confirmBox('खाद हटाएँ?', `${plabel(p)} मास्टर से हट जाएगी।`, 'हाँ, हटाएँ', 1)) return;
@@ -304,6 +357,7 @@
       company: field('कंपनी', `<select data-u="company"><option value="">सभी कंपनियाँ</option>${[...new Set(ps.map(p => p.company))].map(c => `<option ${c === ui.company ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`) + range,
       product: field('खाद', `<select data-u="product"><option value="">सभी खाद</option>${ps.map(p => `<option value="${esc(p.id)}" ${p.id === ui.product ? 'selected' : ''}>${esc(plabel(p))}</option>`).join('')}</select>`) + range,
       search: field('नाम, किसान, मोबाइल, रसीद, चालान या तारीख लिखें', `<input type="search" data-u="q" value="${esc(ui.q)}" placeholder="जैसे: रामलाल या 25-12-2026">`) + `<div class="seg">${[['', 'सभी'], ['in', 'आवक'], ['out', 'बिक्री']].map(([v, l]) => `<button data-qt="${v}" class="${ui.qt === v ? 'on' : ''}">${l}</button>`).join('')}</div>` }[k];
+    picks(rf);
     rf.oninput = e => { const u = e.target.dataset.u; if (!u) return; ui[u] = e.target.value; ui.limit = 50; repBody(); };
     repBody();
   }
@@ -415,7 +469,7 @@
     const wait = !!Sync.cfg && Sync.needLogin && Sync.pending > 0 && !off;
     c.classList.toggle('bad', !!Sync.cfg && !!Sync.error || wait);
     if (wait) { c.dataset.act = 'login'; delete c.dataset.go; } else { c.dataset.go = 'settings'; delete c.dataset.act; }
-    c.textContent = !Sync.cfg ? 'ऑफलाइन' : Sync.busy ? 'सिंक…' : off ? (Sync.pending ? `ऑफलाइन, ${Sync.pending} बाकी` : 'ऑफलाइन') : Sync.error ? 'सिंक रुका है' : wait ? `${Sync.pending} बाकी, भेजें` : Sync.pending ? `${Sync.pending} बाकी` : 'शीट में सेव';
+    c.textContent = !Sync.cfg ? 'ऑफलाइन' : Sync.busy ? 'शीट में जा रहा है…' : off ? (Sync.pending ? `ऑफलाइन, ${Sync.pending} बाकी` : 'ऑफलाइन') : Sync.error ? 'सिंक रुका है' : wait ? `${Sync.pending} बाकी, भेजें` : Sync.pending ? `${Sync.pending} बाकी` : '✓ शीट में पहुँचा';
     const nd = $('#nudge'); if (nd) nd.innerHTML = sheetNudge();
     syncLine();
   }
